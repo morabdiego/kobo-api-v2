@@ -26,7 +26,7 @@
 | Método | Endpoint API v2 | Qué hace |
 | :--- | :--- | :--- |
 | `get_surveys(limit, offset, search)` | `GET /api/v2/assets/?asset_type=survey` | Lista y busca tus formularios para obtener sus `uid`. |
-| `get_excel(asset_uid, path, setting_name, **overrides)` | `GET/POST /api/v2/assets/{uid}/export-settings/` + `GET .../data/?format=xlsx` | Asegura la configuración de exportación y descarga el `.xlsx` de forma síncrona. |
+| `get_excel(asset_uid, path, setting_name, **overrides)` | `GET/POST /api/v2/assets/{uid}/export-settings/` + `GET .../data.xlsx` | Asegura la configuración de exportación y descarga el `.xlsx` de forma síncrona. |
 
 ### Manejo de errores
 

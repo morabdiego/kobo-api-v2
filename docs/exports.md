@@ -13,7 +13,7 @@ Cuando llamás a `client.get_excel(asset_uid, path=..., setting_name=..., **over
 1. Consulta las configuraciones guardadas en `/api/v2/assets/{asset_uid}/export-settings/`.
 2. Si ya existe una con `name == setting_name`, reutiliza su `uid`.
 3. Si no existe, la crea combinando los valores por defecto con `**overrides`.
-4. Hace un **único `GET` síncrono** a `/api/v2/assets/{asset_uid}/export-settings/{setting_uid}/data/?format=xlsx` y guarda el archivo en streaming.
+4. Hace un **único `GET` síncrono** a `/api/v2/assets/{asset_uid}/export-settings/{setting_uid}/data.xlsx` y guarda el archivo en streaming.
 
 > **Importante**: si ya existe un `export-setting` con ese `setting_name`, KoboToolbox mantiene su configuración guardada (los `**overrides` no la sobrescriben). Si necesitás cambiar el esquema en un pipeline, versioná el nombre: por ejemplo, pasá de `setting_name="pipeline_v1"` a `setting_name="pipeline_v2"`.
 

@@ -82,12 +82,11 @@ class KoboClient:
         self._raise_for_status(resp)
         return resp.json()
 
-    def _download(self, url: str, dest_path: str | Path, **params: Any) -> Path:
+    def _download(self, url: str, dest_path: str | Path) -> Path:
         dest = Path(dest_path)
         dest.parent.mkdir(parents=True, exist_ok=True)
         with self._session.get(
             url,
-            params=params or None,
             headers={"Accept": "*/*"},
             stream=True,
         ) as resp:
@@ -197,6 +196,6 @@ class KoboClient:
             asset_uid, name=setting_name, **overrides
         )
         url = self._url(
-            f"/api/v2/assets/{asset_uid}/export-settings/{setting_uid}/data/"
+            f"/api/v2/assets/{asset_uid}/export-settings/{setting_uid}/data.xlsx"
         )
-        return self._download(url, path, format="xlsx")
+        return self._download(url, path)
