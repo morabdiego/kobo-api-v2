@@ -4,7 +4,7 @@
 [![Python](https://img.shields.io/pypi/pyversions/kobo-api-v2.svg)](https://pypi.org/project/kobo-api-v2/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-A lightweight, synchronous Python client for the [KoboToolbox API v2](https://kf.kobotoolbox.org/api/v2/docs/).
+A minimal, synchronous Python client for downloading surveys from the [KoboToolbox API v2](https://eu.kobotoolbox.org/api/v2/docs/).
 
 ## Installation
 
@@ -24,7 +24,7 @@ client = KoboClient(api_token="<your_api_token>")
 # List available surveys
 surveys = client.get_surveys()
 
-# Download the first survey as Excel in one call
+# Download the first survey as Excel in one synchronous call
 saved = client.get_excel(surveys[0]["uid"])
 print(saved)  # → /absolute/path/to/data_survey.xlsx
 ```
@@ -38,8 +38,11 @@ Your API token is under **Account Settings → Security → API key** in your Ko
 ### `KoboClient(api_token, base_url=...)`
 
 ```python
-# Public server (default)
+# Global server (default)
 client = KoboClient(api_token="...")
+
+# European Union server
+client = KoboClient(api_token="...", base_url="https://eu.kobotoolbox.org")
 
 # Self-hosted instance
 client = KoboClient(api_token="...", base_url="https://kobo.myserver.org")
@@ -47,23 +50,12 @@ client = KoboClient(api_token="...", base_url="https://kobo.myserver.org")
 
 ---
 
-### Surveys
+### `get_surveys(limit=100, offset=0, search=None)`
 
 ```python
-# List surveys (returns list[dict] with uid, name, deployment_status, …)
 surveys = client.get_surveys()
 surveys = client.get_surveys(search="census", limit=50, offset=0)
-
-# Full metadata for a single survey
-survey = client.get_survey(uid)
-
-# XLSForm content (survey, choices, settings sections)
-content = client.get_survey_content(uid)
-for row in content["survey"]:
-    print(row["type"], row.get("$autoname"))
 ```
-
-#### `get_surveys` parameters
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
@@ -73,57 +65,36 @@ for row in content["survey"]:
 
 ---
 
-### `get_excel` — one-call export
+### `get_excel(asset_uid, path="data_survey.xlsx", setting_name="python-client", **overrides)`
 
-Download survey data as an Excel file with a single method call:
+Downloads survey data synchronously as an `.xlsx` file using a reusable KoboToolbox export setting (no async tasks or polling):
 
 ```python
 # Minimal — saves to data_survey.xlsx in the current directory
 saved = client.get_excel(uid)
 
-# Custom output path
-saved = client.get_excel(uid, path="outputs/survey.xlsx")
-
-# Reuse an already-triggered export task
-saved = client.get_excel(uid, export_uid="eNHpF8SxT9oP2752mj8UJQ")
+# Custom output path and pipeline-friendly export settings
+saved = client.get_excel(
+    uid,
+    path="outputs/survey.xlsx",
+    setting_name="pipeline_v1",
+    group_sep="_",
+    multiple_select="details",
+    xls_types_as_text=True,
+)
 ```
-
-When `export_uid` is omitted the method:
-1. Creates (or reuses) a saved export setting named `"python-client"`
-2. Triggers a new XLS export using XLSForm internal field names (`lang="_xml"`)
-3. Polls until the server finishes generating the file (every 3 s, 120 s timeout)
-4. Downloads the file and returns its absolute `Path`
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `asset_uid` | — | Survey UID |
-| `export_uid` | `None` | UID of an already-triggered export; triggers a new one if omitted |
 | `path` | `"data_survey.xlsx"` | Local destination path |
-| `poll_interval` | `3.0` | Seconds between status checks |
-| `timeout` | `120.0` | Max seconds to wait before raising `ExportTimeoutError` |
+| `setting_name` | `"python-client"` | Name of the reusable export setting in KoboToolbox |
+| `**overrides` | — | Export setting overrides applied when creating a new named setting |
 
----
-
-### Export settings (reusable configurations)
-
-Export settings are named configurations saved in KoboToolbox that can be reused across multiple exports.
-
-```python
-# Create a new setting (raises KoboError if the name already exists)
-setting_uid = client.create_export_setting(uid, name="my_config")
-
-# Create or reuse — recommended for recurring scripts
-setting_uid, created = client.get_or_create_export_setting(uid, name="my_config")
-
-# List all saved settings for a survey
-settings = client.list_export_settings(uid)
-```
-
-All settings default to the values below and can be overridden with `**overrides`:
+Default export settings (overridable via `**overrides`):
 
 | Field | Default | Description |
 |-------|---------|-------------|
-| `type` | `"xls"` | Format: `"xls"`, `"csv"`, `"geojson"` |
 | `lang` | `"_xml"` | `"_xml"` = XLSForm internal names; or a language label, e.g. `"English"` |
 | `fields_from_all_versions` | `True` | Include fields from older form versions |
 | `group_sep` | `"/"` | Column name separator for groups |
@@ -132,69 +103,31 @@ All settings default to the values below and can be overridden with `**overrides
 | `flatten` | `False` | Flatten group structure |
 | `xls_types_as_text` | `False` | Export all values as strings |
 | `include_media_url` | `False` | Include attachment download URLs |
-
-```python
-setting_uid = client.create_export_setting(
-    uid,
-    name="csv_english",
-    type="csv",
-    lang="English",
-)
-```
-
----
-
-### Async exports (manual control)
-
-For full control over the export lifecycle:
-
-```python
-# 1. Trigger an export task
-export_uid = client.trigger_export(uid, type="xls", lang="_xml")
-
-# Filter by date
-export_uid = client.trigger_export(
-    uid,
-    query={"$and": [{"_submission_time": {"$gte": "2024-01-01"}}]},
-)
-
-# Specific submissions or fields
-export_uid = client.trigger_export(uid, submission_ids=[101, 102])
-export_uid = client.trigger_export(uid, fields=["name", "age"])
-
-# 2. Wait and get the download URL
-result = client.wait_for_export(uid, export_uid)
-print(result["result"])  # direct download URL
-
-# 3. Or wait and download in one step
-saved = client.download_export(uid, export_uid, dest_path="data/survey.xlsx")
-```
-
-| Method | Returns |
-|--------|---------|
-| `trigger_export(uid, ...)` | `export_uid: str` |
-| `wait_for_export(uid, export_uid)` | `dict` with `result` (download URL) |
-| `download_export(uid, export_uid, path)` | `Path` of the saved file |
+| `fields` | `[]` | Specific fields to export (empty = all) |
+| `query` | `{}` | MongoDB-style server-side filter |
 
 ---
 
 ## Error handling
 
-| Exception | Raised when |
-|-----------|-------------|
-| `KoboError` | The API returns an HTTP error (4xx / 5xx) |
-| `ExportTimeoutError` | Export did not complete within `timeout` seconds |
-
 ```python
-from kobo.client import KoboError, ExportTimeoutError
+from kobo import KoboClient, KoboError
 
 try:
     saved = client.get_excel(uid, path="out.xlsx")
-except ExportTimeoutError:
-    print("Export took too long")
 except KoboError as e:
     print(f"API error: {e}")
 ```
+
+---
+
+## Documentation
+
+Detailed guides (in Spanish) are available in [`docs/`](docs/README.md):
+
+- [Overview & client architecture](docs/README.md)
+- [Exports & pipeline configuration](docs/exports.md) — deep dive into every export setting and best practices for data pipelines
+- [Examples notebook (`ejemplos.ipynb`)](docs/ejemplos.ipynb) — runnable walkthrough
 
 ---
 
